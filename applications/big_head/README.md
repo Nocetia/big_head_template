@@ -142,6 +142,33 @@ IMU/Pitch 临时失效会清空 PID 和射击状态，但保留解锁状态：�
 调试器可查看 `big_head::diagnostic` 的周期超限、下位机发送失败、CAN 重启、USB
 发送失败/短写和 Pitch 饱和计数。首次上电应先确认解锁和失联停机，再逐个验证电机方向、安装轴和参数。
 
+### Yaw SMC 实时调参
+
+`src/control.cpp` 中定义 `SMC_TEST_ON_YAW` 时，yaw 最终反馈控制量切换为
+`control::smc_mode::exponential`，目标、连续 yaw 和 yaw 角速度分别传给位置模式 SMC。
+原 yaw 双 PID 仍更新状态，关闭该宏后直接恢复原输出路径。视觉预测与 yaw 速度/加速度前馈
+保持不变；yaw 反馈不增加低通滤波。输出仍经过 `yaw_current_limit` 最终限幅并沿用下位机方向取反。
+
+以下变量可在调试器中实时修改：
+
+```cpp
+big_head::debug_yaw_smc_inertia
+big_head::debug_yaw_smc_reaching_gain
+big_head::debug_yaw_smc_surface_gain
+big_head::debug_yaw_smc_switching_gain
+big_head::debug_yaw_smc_boundary_layer
+big_head::debug_yaw_smc_saturation_limit
+big_head::debug_yaw_smc_output_limit
+big_head::debug_yaw_smc_position_deadband
+big_head::debug_yaw_smc_velocity_deadband
+```
+
+控制线程每周期读取一次；合法参数发生变化时同时应用并复位 SMC 状态，非法值继续使用上一组
+有效参数。`inertia`、`saturation_limit`、`output_limit` 必须大于零，其余参数必须非负。
+可同时观察 `debug_yaw_smc_surface`、`debug_yaw_smc_position_error`、
+`debug_yaw_smc_velocity_error`、`debug_yaw_smc_target_rate` 和 `debug_yaw_smc_output`。
+模式切换、反馈失效和转身目标跳变会清除 SMC 目标历史，避免把离散目标变化解释为单周期目标速度。
+
 ### 摩擦轮 SMC 实时调参
 
 SMC 的左右轮速度反馈分别经过一阶低通，函数 `low_pass_velocity()` 暂放在 `src/app.cpp`。

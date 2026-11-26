@@ -5,6 +5,8 @@
 #include <cstring>
 #include <limits>
 
+// #define SMC_TEST_ON_YAW
+
 /*
 debug可以看：diagnostic, motor_received, lower_received, remoter
 attitude_reader， vision_received， telemetry
@@ -13,6 +15,25 @@ attitude_reader， vision_received， telemetry
 
 namespace big_head
 {
+// Debugger writes; the control thread samples these once per cycle while yaw SMC is enabled.
+// Keep explicit initializers outside conditional compilation so PnX can validate writes.
+volatile float debug_yaw_smc_inertia = 5.0f;
+volatile float debug_yaw_smc_reaching_gain = 20.0f;
+volatile float debug_yaw_smc_surface_gain = 3.0f;
+volatile float debug_yaw_smc_switching_gain = 15.0f;
+volatile float debug_yaw_smc_boundary_layer = 0.01f;
+volatile float debug_yaw_smc_saturation_limit = 5.0f;
+volatile float debug_yaw_smc_output_limit = 8000.0f;
+volatile float debug_yaw_smc_position_deadband = 0.0f;
+volatile float debug_yaw_smc_velocity_deadband = 0.0f;
+
+// Read-only debugger observations, updated by the control thread.
+volatile float debug_yaw_smc_surface = 0.0f;
+volatile float debug_yaw_smc_position_error = 0.0f;
+volatile float debug_yaw_smc_velocity_error = 0.0f;
+volatile float debug_yaw_smc_target_rate = 0.0f;
+volatile float debug_yaw_smc_output = 0.0f;
+
 namespace
 {
 constexpr float pi = 3.14159265358979323846f;
@@ -52,12 +73,51 @@ bool finite_attitude(const control_input& input)
     return finite(input.pitch) && finite(input.yaw) && finite(input.total_yaw) &&
            finite(input.gyro_pitch) && finite(input.gyro_yaw);
 }
+
+control::smc_config yaw_smc_config()
+{
+    control::smc_config result;
+    result.mode = control::smc_mode::exponential;
+    result.inertia = debug_yaw_smc_inertia;
+    result.reaching_gain = debug_yaw_smc_reaching_gain;
+    result.surface_gain = debug_yaw_smc_surface_gain;
+    result.switching_gain = debug_yaw_smc_switching_gain;
+    result.boundary_layer = debug_yaw_smc_boundary_layer;
+    result.saturation_limit = debug_yaw_smc_saturation_limit;
+    result.output_limit = debug_yaw_smc_output_limit;
+    result.position_deadband = debug_yaw_smc_position_deadband;
+    result.velocity_deadband = debug_yaw_smc_velocity_deadband;
+    return result;
+}
+
+bool same_yaw_smc_config(const control::smc_config& left, const control::smc_config& right)
+{
+    return left.inertia == right.inertia && left.reaching_gain == right.reaching_gain &&
+           left.surface_gain == right.surface_gain &&
+           left.switching_gain == right.switching_gain &&
+           left.boundary_layer == right.boundary_layer &&
+           left.saturation_limit == right.saturation_limit &&
+           left.output_limit == right.output_limit &&
+           left.position_deadband == right.position_deadband &&
+           left.velocity_deadband == right.velocity_deadband;
+}
+
+void publish_yaw_smc_debug(const control::smc& instance)
+{
+    const auto& state = instance.state();
+    debug_yaw_smc_surface = state.valid ? state.surface : 0.0f;
+    debug_yaw_smc_position_error = state.valid ? state.position_error : 0.0f;
+    debug_yaw_smc_velocity_error = state.valid ? state.velocity_error : 0.0f;
+    debug_yaw_smc_target_rate = state.valid ? state.target_rate : 0.0f;
+    debug_yaw_smc_output = state.valid ? state.output : 0.0f;
+}
 } // namespace
 
 controller::controller(const control_parameters& parameters)
     : config_(parameters),
       yaw_position_(make_pid(parameters.yaw_position_pid, measured_derivative)),
       yaw_velocity_(make_pid(parameters.yaw_velocity_pid, control::pid_mode::position)),
+      yaw_smc_(yaw_smc_config()),
       pitch_position_(make_pid(parameters.pitch_position_pid, measured_derivative)),
       pitch_velocity_(make_pid(parameters.pitch_velocity_pid, measured_derivative)),
       gimbal_only_(parameters.gimbal_only_default)
@@ -85,8 +145,10 @@ void controller::reset_gimbal(const control_input& input)
     yaw_reference_ = valid ? input.total_yaw : 0.0f;
     pitch_reference_ = valid ? input.pitch : 0.0f;
     yaw_position_.reset_state(yaw_reference_, yaw_reference_);
-    pitch_position_.reset_state(pitch_reference_, pitch_reference_);
     yaw_velocity_.reset_state(0.0f, valid ? input.gyro_yaw : 0.0f);
+    yaw_smc_.reset();
+    publish_yaw_smc_debug(yaw_smc_);
+    pitch_position_.reset_state(pitch_reference_, pitch_reference_);
     pitch_velocity_.reset_state(0.0f, valid ? input.gyro_pitch : 0.0f);
     yaw_held_ = false;
     pitch_held_ = false;
@@ -396,6 +458,10 @@ control_output controller::update(const control_input& input)
         {
             yaw_reference_ = input.total_yaw + pi;
             yaw_held_ = true;
+#ifdef SMC_TEST_ON_YAW
+            // The target step is intentional; do not interpret pi radians in one tick as velocity.
+            yaw_smc_.reset();
+#endif
         }
         if (!gimbal_only_ && (!input.lower_valid || !input.lower.inited))
         {
@@ -429,14 +495,35 @@ control_output controller::update(const control_input& input)
     pitch_velocity_.ref = pitch_speed_reference;
     pitch_velocity_.fdb = input.gyro_pitch;
     pitch_velocity_.update();
+#ifdef SMC_TEST_ON_YAW
+    const auto next_yaw_smc = yaw_smc_config();
+    if (!same_yaw_smc_config(next_yaw_smc, yaw_smc_.configuration()))
+    {
+        (void)yaw_smc_.configure(next_yaw_smc);
+    }
+    const float yaw_feedback = yaw_smc_.update_position(
+        yaw_reference_, input.total_yaw, input.gyro_yaw, control_period_s);
+    publish_yaw_smc_debug(yaw_smc_);
+    const float yaw_effort = -(yaw_feedback + yaw_effort_ff);
+#else
     const float yaw_effort = -(yaw_velocity_.result + yaw_effort_ff);
-    if (yaw_ready && finite(yaw_effort))
+#endif
+#ifdef SMC_TEST_ON_YAW
+    const bool yaw_control_valid = yaw_smc_.state().valid;
+#else
+    constexpr bool yaw_control_valid = true;
+#endif
+    if (yaw_ready && yaw_control_valid && finite(yaw_effort))
     {
         output.lower.yaw_cur = static_cast<int16_t>(
             std::clamp(yaw_effort, -config_.yaw_current_limit, config_.yaw_current_limit));
     }
     else
     {
+#ifdef SMC_TEST_ON_YAW
+        yaw_smc_.reset();
+        publish_yaw_smc_debug(yaw_smc_);
+#endif
         yaw_position_.reset_state(input.total_yaw, input.total_yaw);
         yaw_velocity_.reset_state(yaw_speed_reference, input.gyro_yaw);
         yaw_held_ = false;

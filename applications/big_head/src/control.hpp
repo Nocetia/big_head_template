@@ -3,6 +3,7 @@
 #include "pid.hpp"
 #include "protocol.hpp"
 #include "remoter.hpp"
+#include "smc.hpp"
 #include <cstdint>
 
 namespace big_head
@@ -136,6 +137,7 @@ private:
     const control_parameters config_;
     control::pid yaw_position_;
     control::pid yaw_velocity_;
+    control::smc yaw_smc_;
     control::pid pitch_position_;
     control::pid pitch_velocity_;
     scalar_filter mouse_yaw_;
