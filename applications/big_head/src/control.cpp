@@ -21,9 +21,9 @@ namespace big_head
 volatile float debug_yaw_smc_inertia = 100.0f;
 volatile float debug_yaw_smc_reaching_gain = 24.0f;
 volatile float debug_yaw_smc_surface_gain = 22.0f;
-volatile float debug_yaw_smc_switching_gain = 13.0f;
-volatile float debug_yaw_smc_boundary_layer = 0.02f;
-volatile float debug_yaw_smc_saturation_limit = 10.0f;
+volatile float debug_yaw_smc_switching_gain = 100.0f;
+volatile float debug_yaw_smc_boundary_layer = 0.15f;
+volatile float debug_yaw_smc_saturation_limit = 1.0f;
 volatile float debug_yaw_smc_output_limit = 20000.0f;
 volatile float debug_yaw_smc_position_deadband = 0.005f;
 volatile float debug_yaw_smc_velocity_deadband = 0.02f;
@@ -393,9 +393,17 @@ control_output controller::update(const control_input& input)
     constexpr float sine_angular_frequency = 2.0f * pi * sine_frequency_hz;
     const float sine_time = static_cast<float>(input.now_ms % sine_phase_wrap_ms) * 0.001f;
     const float sine_phase = sine_angular_frequency * sine_time;
-    yaw_speed_reference = sine_amplitude * sine_angular_frequency * std::cos(sine_phase);
-    yaw_reference_ = sine_amplitude * std::sin(sine_phase) +
-                     yaw_speed_reference * config_.yaw_feedforward[0];
+    const float yaw_velocity_reference =
+        sine_amplitude * sine_angular_frequency * std::cos(sine_phase);
+    const float yaw_acceleration_reference =
+        -sine_amplitude * sine_angular_frequency * sine_angular_frequency * std::sin(sine_phase);
+    const float prediction_time = config_.yaw_feedforward[0];
+    yaw_reference_ = sine_amplitude * std::sin(sine_phase);
+    const float predicted_yaw_reference =
+        yaw_reference_ + yaw_velocity_reference * prediction_time +
+        0.5f * yaw_acceleration_reference * prediction_time * prediction_time;
+    yaw_speed_reference =
+        yaw_velocity_reference + yaw_acceleration_reference * prediction_time;
     pitch_reference_ = 0.0f;
 
     pitch_position_.mode = measured_derivative;
@@ -526,7 +534,8 @@ control_output controller::update(const control_input& input)
     }
 #ifdef smc_debug
     const float yaw_feedback = yaw_smc_.update_position(
-        yaw_reference_, yaw_speed_reference, input.total_yaw, input.gyro_yaw, control_period_s);
+        predicted_yaw_reference, yaw_speed_reference, yaw_acceleration_reference,
+        input.total_yaw, input.gyro_yaw, control_period_s);
 #else
     const float yaw_feedback = yaw_smc_.update_position(
         yaw_reference_, input.total_yaw, input.gyro_yaw, control_period_s);

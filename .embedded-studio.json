@@ -1,0 +1,199 @@
+{
+  "plots": {
+    "plot-mwp0aqu2": {
+      "linked": true,
+      "layout": {
+        "type": "leaf",
+        "pane": "pmwp0aqu30"
+      },
+      "panes": {
+        "pmwp0aqu30": {
+          "windowSec": 20.735999999999997,
+          "rate": 1000,
+          "traces": [
+            {
+              "key": "big_head::debug_fricl_vel",
+              "label": "big_head::debug_fricl_vel",
+              "color": "var(--plot-1)",
+              "hidden": false
+            },
+            {
+              "key": "big_head::debug_fricr_vel",
+              "label": "big_head::debug_fricr_vel",
+              "color": "var(--plot-2)",
+              "hidden": false
+            },
+            {
+              "key": "big_head::yaw_debug.feedback",
+              "label": "big_head::yaw_debug.feedback",
+              "color": "var(--plot-3)",
+              "hidden": false
+            }
+          ]
+        }
+      }
+    },
+    "plot-mwp0iskm": {
+      "linked": true,
+      "layout": {
+        "type": "leaf",
+        "pane": "pmwp0iskm2"
+      },
+      "panes": {
+        "pmwp0iskm2": {
+          "windowSec": 10,
+          "rate": 1000,
+          "traces": [
+            {
+              "key": "big_head::debug_fricl_surface",
+              "label": "big_head::debug_fricl_surface",
+              "color": "var(--plot-1)",
+              "hidden": false
+            },
+            {
+              "key": "big_head::debug_fricr_surface",
+              "label": "big_head::debug_fricr_surface",
+              "color": "var(--plot-2)",
+              "hidden": false
+            }
+          ]
+        }
+      }
+    },
+    "plot-mwp2zynr": {
+      "linked": true,
+      "layout": {
+        "type": "leaf",
+        "pane": "pmwp2zyns3"
+      },
+      "panes": {
+        "pmwp2zyns3": {
+          "windowSec": 10,
+          "rate": 1000,
+          "traces": [
+            {
+              "key": "big_head::debug_fricr_current_feedback",
+              "label": "big_head::debug_fricr_current_feedback",
+              "color": "var(--plot-1)",
+              "hidden": false
+            }
+          ]
+        }
+      }
+    },
+    "plot-mx0ke16k": {
+      "linked": true,
+      "layout": {
+        "type": "leaf",
+        "pane": "pmx0ke16k0"
+      },
+      "panes": {
+        "pmx0ke16k0": {
+          "windowSec": 10,
+          "rate": 1000,
+          "traces": [
+            {
+              "key": "big_head::debug_yaw_smc_output",
+              "label": "big_head::debug_yaw_smc_output",
+              "color": "var(--plot-1)",
+              "hidden": false
+            },
+            {
+              "key": "big_head::debug_yaw_smc_target_rate",
+              "label": "big_head::debug_yaw_smc_target_rate",
+              "color": "var(--plot-2)",
+              "hidden": false
+            }
+          ]
+        }
+      }
+    },
+    "plot-mx1j8tqk": {
+      "linked": true,
+      "layout": {
+        "type": "leaf",
+        "pane": "pmx1j8tql0"
+      },
+      "panes": {
+        "pmx1j8tql0": {
+          "windowSec": 10,
+          "rate": 1000,
+          "traces": [
+            {
+              "key": "big_head::yaw_debug.reference",
+              "label": "big_head::yaw_debug.reference",
+              "color": "var(--plot-1)",
+              "hidden": false
+            },
+            {
+              "key": "big_head::yaw_debug.feedback",
+              "label": "big_head::yaw_debug.feedback",
+              "color": "var(--plot-2)",
+              "hidden": false
+            }
+          ]
+        }
+      }
+    }
+  },
+  "watch": {
+    "groups": [
+      {
+        "id": "gmwp0q37n3",
+        "name": "监视",
+        "enabled": true,
+        "collapsed": true,
+        "items": [
+          {
+            "key": "big_head::debug_smc_boundary_layer",
+            "enabled": true
+          },
+          {
+            "key": "big_head::debug_smc_output_limit",
+            "enabled": true
+          },
+          {
+            "key": "big_head::debug_smc_inertia",
+            "enabled": true
+          },
+          {
+            "key": "big_head::debug_yaw_smc_output",
+            "enabled": true
+          },
+          {
+            "key": "big_head::debug_yaw_smc_surface_gain",
+            "enabled": true
+          },
+          {
+            "key": "big_head::debug_yaw_smc_reaching_gain",
+            "enabled": true
+          },
+          {
+            "key": "big_head::debug_yaw_smc_boundary_layer",
+            "enabled": true
+          }
+        ]
+      },
+      {
+        "id": "gmwufbfad1",
+        "name": "分组 2",
+        "enabled": true,
+        "collapsed": false,
+        "items": [
+          {
+            "key": "big_head::debug_yaw_smc_reaching_gain",
+            "enabled": true
+          },
+          {
+            "key": "big_head::debug_yaw_smc_surface_gain",
+            "enabled": true
+          }
+        ]
+      }
+    ],
+    "active": "gmwufbfad1"
+  },
+  "connection": {
+    "elf": "build/h723_mc02/embedded_framework.elf"
+  }
+}
