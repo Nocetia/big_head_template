@@ -5,7 +5,8 @@
 #include <cstring>
 #include <limits>
 
-// #define SMC_TEST_ON_YAW
+#define SMC_TEST_ON_YAW
+#define smc_debug
 
 /*
 debug可以看：diagnostic, motor_received, lower_received, remoter
@@ -17,15 +18,15 @@ namespace big_head
 {
 // Debugger writes; the control thread samples these once per cycle while yaw SMC is enabled.
 // Keep explicit initializers outside conditional compilation so PnX can validate writes.
-volatile float debug_yaw_smc_inertia = 5.0f;
-volatile float debug_yaw_smc_reaching_gain = 20.0f;
-volatile float debug_yaw_smc_surface_gain = 3.0f;
-volatile float debug_yaw_smc_switching_gain = 15.0f;
-volatile float debug_yaw_smc_boundary_layer = 0.01f;
-volatile float debug_yaw_smc_saturation_limit = 5.0f;
-volatile float debug_yaw_smc_output_limit = 8000.0f;
-volatile float debug_yaw_smc_position_deadband = 0.0f;
-volatile float debug_yaw_smc_velocity_deadband = 0.0f;
+volatile float debug_yaw_smc_inertia = 100.0f;
+volatile float debug_yaw_smc_reaching_gain = 24.0f;
+volatile float debug_yaw_smc_surface_gain = 22.0f;
+volatile float debug_yaw_smc_switching_gain = 13.0f;
+volatile float debug_yaw_smc_boundary_layer = 0.02f;
+volatile float debug_yaw_smc_saturation_limit = 10.0f;
+volatile float debug_yaw_smc_output_limit = 20000.0f;
+volatile float debug_yaw_smc_position_deadband = 0.005f;
+volatile float debug_yaw_smc_velocity_deadband = 0.02f;
 
 // Read-only debugger observations, updated by the control thread.
 volatile float debug_yaw_smc_surface = 0.0f;
@@ -63,10 +64,12 @@ float slew(float current, float target, float step)
     return current + std::clamp(target - current, -step, step);
 }
 
+#ifndef smc_debug
 float feedforward(float velocity, float acceleration, const float parameters[4])
 {
     return (parameters[1] * acceleration + parameters[2] * velocity) * parameters[3];
 }
+#endif
 
 bool finite_attitude(const control_input& input)
 {
@@ -383,6 +386,25 @@ control_output controller::update(const control_input& input)
     float pitch_effort_ff = 0.0f;
     bool pitch_reachable = false;
     const bool yaw_ready = input.lower_valid && (input.lower.inited || gimbal_only_);
+#ifdef smc_debug
+    constexpr float sine_amplitude = 0.06f;
+    constexpr float sine_frequency_hz = 6.0f;
+    constexpr uint32_t sine_phase_wrap_ms = 500U;
+    constexpr float sine_angular_frequency = 2.0f * pi * sine_frequency_hz;
+    const float sine_time = static_cast<float>(input.now_ms % sine_phase_wrap_ms) * 0.001f;
+    const float sine_phase = sine_angular_frequency * sine_time;
+    yaw_speed_reference = sine_amplitude * sine_angular_frequency * std::cos(sine_phase);
+    yaw_reference_ = sine_amplitude * std::sin(sine_phase) +
+                     yaw_speed_reference * config_.yaw_feedforward[0];
+    pitch_reference_ = 0.0f;
+
+    pitch_position_.mode = measured_derivative;
+    pitch_position_.max_out = config_.pitch_position_pid[3];
+    pitch_position_.ref = pitch_reference_;
+    pitch_position_.fdb = input.pitch;
+    pitch_position_.update();
+    pitch_speed_reference = pitch_position_.result;
+#else
     if (mode_ == gimbal_mode::automatic)
     {
         const float unwrapped_vision =
@@ -483,6 +505,7 @@ control_output controller::update(const control_input& input)
         yaw_speed_reference = yaw_position_.result;
         pitch_speed_reference = pitch_position_.result;
     }
+#endif
 
     if (mode_changed)
     {
@@ -501,8 +524,13 @@ control_output controller::update(const control_input& input)
     {
         (void)yaw_smc_.configure(next_yaw_smc);
     }
+#ifdef smc_debug
+    const float yaw_feedback = yaw_smc_.update_position(
+        yaw_reference_, yaw_speed_reference, input.total_yaw, input.gyro_yaw, control_period_s);
+#else
     const float yaw_feedback = yaw_smc_.update_position(
         yaw_reference_, input.total_yaw, input.gyro_yaw, control_period_s);
+#endif
     publish_yaw_smc_debug(yaw_smc_);
     const float yaw_effort = -(yaw_feedback + yaw_effort_ff);
 #else
