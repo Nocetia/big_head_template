@@ -56,7 +56,8 @@ ENTRY(Reset_Handler)
 MEMORY
 {
 DTCMRAM (xrw)      : ORIGIN = 0x20000000, LENGTH = 128K
-RAM_D1 (xrw)      : ORIGIN = 0x24000000, LENGTH = 320K
+RAM_D1 (xrw)      : ORIGIN = 0x24000000, LENGTH = 256K
+ACQ_RAM (xrw)     : ORIGIN = 0x24040000, LENGTH = 64K
 RAM_D2 (xrw)      : ORIGIN = 0x30000000, LENGTH = 32K
 RAM_D3 (xrw)      : ORIGIN = 0x38000000, LENGTH = 16K
 ITCMRAM (xrw)      : ORIGIN = 0x00000000, LENGTH = 64K
@@ -235,6 +236,31 @@ SECTIONS
     *(.ram_d1_bss .ram_d1_bss.*)
     . = ALIGN(32);
   } >RAM_D1
+
+  /* PNX high-speed acquisition. The full MPU region is reserved even when empty. */
+  .acq_ring (NOLOAD) : ALIGN(32)
+  {
+    KEEP(*(.acq_ring))
+    . = ALIGN(32);
+  } >ACQ_RAM
+
+  .acq_control ORIGIN(ACQ_RAM) + 32K (NOLOAD) : ALIGN(32)
+  {
+    KEEP(*(.acq_control))
+    . = ALIGN(32);
+  } >ACQ_RAM
+
+  .auto_id_mailbox (NOLOAD) : ALIGN(32)
+  {
+    KEEP(*(.auto_id_mailbox))
+    . = ALIGN(32);
+  } >ACQ_RAM
+
+  ASSERT(SIZEOF(.acq_ring) <= 32768,
+         "acquisition ring exceeds the fixed 32 KiB protocol area")
+  ASSERT((ADDR(.auto_id_mailbox) + SIZEOF(.auto_id_mailbox)) <=
+         (ORIGIN(ACQ_RAM) + LENGTH(ACQ_RAM)),
+         "ACQ_RAM overflow")
 
   /* User_heap_stack section, used to check that there is enough RAM left */
   ._user_heap_stack (NOLOAD) :

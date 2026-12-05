@@ -187,6 +187,14 @@
           {
             "key": "big_head::debug_yaw_smc_surface_gain",
             "enabled": true
+          },
+          {
+            "key": "g_task_debug_diagnostics",
+            "enabled": true
+          },
+          {
+            "key": "g_task_debug_diagnostics.deadline_miss_count",
+            "enabled": true
           }
         ]
       }
@@ -194,6 +202,12 @@
     "active": "gmwufbfad1"
   },
   "connection": {
-    "elf": "build/h723_mc02/embedded_framework.elf"
+    "chip": "STM32H723VG",
+    "elf": "build/h723_acquisition_test/embedded_framework.elf",
+    "mode": "attach",
+    "flash": true,
+    "speedKHz": 4000,
+    "protocol": "swd",
+    "probe": "auto"
   }
 }

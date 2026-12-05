@@ -5,8 +5,8 @@
 #include <cstring>
 #include <limits>
 
-#define SMC_TEST_ON_YAW
-#define smc_debug
+// #define SMC_TEST_ON_YAW
+// #define smc_debug
 
 /*
 debug可以看：diagnostic, motor_received, lower_received, remoter

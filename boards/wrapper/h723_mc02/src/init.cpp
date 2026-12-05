@@ -13,8 +13,36 @@
 extern "C" void SystemClock_Config(void);
 extern "C" void PeriphCommonClock_Config(void);
 
+#if ENABLE_ACQUISITION
+namespace
+{
+void configure_acquisition_mpu()
+{
+    HAL_MPU_Disable();
+
+    MPU_Region_InitTypeDef region{};
+    region.Enable = MPU_REGION_ENABLE;
+    region.Number = MPU_REGION_NUMBER7;
+    region.BaseAddress = 0x24040000U;
+    region.Size = MPU_REGION_SIZE_64KB;
+    region.SubRegionDisable = 0x00U;
+    region.TypeExtField = MPU_TEX_LEVEL1;
+    region.AccessPermission = MPU_REGION_FULL_ACCESS;
+    region.DisableExec = MPU_INSTRUCTION_ACCESS_DISABLE;
+    region.IsShareable = MPU_ACCESS_NOT_SHAREABLE;
+    region.IsCacheable = MPU_ACCESS_NOT_CACHEABLE;
+    region.IsBufferable = MPU_ACCESS_NOT_BUFFERABLE;
+    HAL_MPU_ConfigRegion(&region);
+    HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
+}
+} // namespace
+#endif
+
 int main(void)
 {
+#if ENABLE_ACQUISITION
+    configure_acquisition_mpu();
+#endif
     SCB_EnableICache();
     SCB_EnableDCache();
     HAL_Init();

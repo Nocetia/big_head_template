@@ -22,5 +22,11 @@ if(_big_head_enabled AND BOARD STREQUAL "h723_mc02" AND NOT USER_TEST)
         src/app.cpp
         src/control.cpp
     )
+    if(ENABLE_TASK_DEBUG)
+        target_sources(${PROJECT_NAME} PRIVATE src/task_debug.cpp)
+    endif()
+    if(ENABLE_AUTO_ID)
+        target_sources(${PROJECT_NAME} PRIVATE src/auto_id_adapter.cpp)
+    endif()
     target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/..")
 endif()

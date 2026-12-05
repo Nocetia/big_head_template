@@ -11,7 +11,13 @@
         {
             "name": "h723_mc02",
             "inherits": "base",
-            "cacheVariables": { "BOARD": "h723_mc02" }
+            "cacheVariables": {
+                "BOARD": "h723_mc02",
+                "ENABLE_TASK_DEBUG": "OFF",
+                "ENABLE_ACQUISITION": "OFF",
+                "ENABLE_ACQUISITION_TEST": "OFF",
+                "ENABLE_AUTO_ID": "OFF"
+            }
         },
         {
             "name": "h723_smc_test",
@@ -19,6 +25,37 @@
             "cacheVariables": {
                 "BOARD": "h723_mc02",
                 "USER_TEST": "ON"
+            }
+        },
+        {
+            "name": "h723_acquisition",
+            "inherits": "base",
+            "cacheVariables": {
+                "BOARD": "h723_mc02",
+                "ENABLE_TASK_DEBUG": "OFF",
+                "ENABLE_ACQUISITION": "ON",
+                "ENABLE_ACQUISITION_TEST": "OFF"
+            }
+        },
+        {
+            "name": "h723_acquisition_test",
+            "inherits": "base",
+            "cacheVariables": {
+                "BOARD": "h723_mc02",
+                "ENABLE_TASK_DEBUG": "ON",
+                "ENABLE_ACQUISITION": "ON",
+                "ENABLE_ACQUISITION_TEST": "ON"
+            }
+        },
+        {
+            "name": "h723_auto_id",
+            "inherits": "base",
+            "cacheVariables": {
+                "BOARD": "h723_mc02",
+                "ENABLE_TASK_DEBUG": "OFF",
+                "ENABLE_ACQUISITION": "ON",
+                "ENABLE_ACQUISITION_TEST": "OFF",
+                "ENABLE_AUTO_ID": "ON"
             }
         },
         {
@@ -30,6 +67,9 @@
     "buildPresets": [
         { "name": "h723_mc02", "configurePreset": "h723_mc02" },
         { "name": "h723_smc_test", "configurePreset": "h723_smc_test" },
+        { "name": "h723_acquisition", "configurePreset": "h723_acquisition" },
+        { "name": "h723_acquisition_test", "configurePreset": "h723_acquisition_test" },
+        { "name": "h723_auto_id", "configurePreset": "h723_auto_id" },
         { "name": "f407_cboard", "configurePreset": "f407_cboard" }
     ]
 }

@@ -1,7 +1,14 @@
 #include "big_head_config.hpp"
 #include "control.hpp"
 #include "remote_stream.hpp"
+#include "task_debug.hpp"
 #include "user_config.hpp"
+#if ENABLE_ACQUISITION
+#include "acquisition.hpp"
+#endif
+#if ENABLE_AUTO_ID
+#include "auto_id_adapter.hpp"
+#endif
 #include "attitude.hpp"
 #include "bsp_dwt.hpp"
 #include "bsp_usb.hpp"
@@ -53,6 +60,11 @@ volatile float debug_fric_cutoff_hz = default_fric_cutoff_hz;
 
 namespace cfg = config;
 using pnxtypes::status;
+
+#if ENABLE_ACQUISITION
+static_assert(acquisition::channel_count == 2U,
+    "big_head acquisition records yaw_current_cmd and gyro_yaw");
+#endif
 
 // Visible in the debugger; counters are written only by their owning thread/IRQ.
 struct diagnostics
@@ -686,6 +698,15 @@ void control_entry(ULONG)
         yaw_debug.reference = output.yaw_reference;
         yaw_debug.feedback = input.total_yaw;
         yaw_debug.current = output.lower.yaw_cur;
+#if ENABLE_AUTO_ID
+        const bool auto_id_actuators_disabled =
+            !output.armed && output.mode == gimbal_mode::relax && output.pitch_current == 0 &&
+            output.lower.yaw_cur == 0 && !output.friction_enabled;
+        auto_id_adapter::update(started_ms, auto_id_actuators_disabled, g_acq_write_count);
+#endif
+#if ENABLE_ACQUISITION && !ENABLE_ACQUISITION_TEST
+        acquisition::record({static_cast<float>(output.lower.yaw_cur), input.gyro_yaw});
+#endif
         ++yaw_debug.sequence;
 
         pitch.motor_mode =
@@ -919,6 +940,12 @@ extern "C" void app_start()
         Error_Handler();
         return;
     }
+#if ENABLE_ACQUISITION
+    acquisition::init();
+#endif
+#if ENABLE_AUTO_ID
+    auto_id_adapter::init(g_acq_write_count);
+#endif
     motors.set_period(cfg::control_period_ms * 0.001f);
     if (!motors.set_tx_period(motor_handle, 0x200, cfg::control_period_ms * 1000) ||
         !motors.set_tx_period(motor_handle, 0x1FF, cfg::control_period_ms * 1000) ||
@@ -954,5 +981,12 @@ extern "C" void app_start()
             TX_AUTO_START) != TX_SUCCESS)
     {
         Error_Handler();
+        return;
     }
+#if ENABLE_TASK_DEBUG
+    if (!task_debug::start())
+    {
+        Error_Handler();
+    }
+#endif
 }

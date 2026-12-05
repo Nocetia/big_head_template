@@ -8,6 +8,11 @@ get_filename_component(REPO "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
 
 add_executable(protocol_test protocol_test.cpp)
 add_executable(control_test control_test.cpp ../src/control.cpp)
+add_executable(auto_id_adapter_test
+    auto_id_adapter_test.cpp
+    ../src/auto_id_adapter.cpp
+    "${REPO}/tools/auto_id/auto_id.cpp"
+)
 add_executable(remote_test remote_test.cpp
     "${REPO}/devices/remoter/remoter/src/remoter.cpp"
     "${REPO}/devices/remoter/dr16/src/dr16.cpp"
@@ -15,9 +20,10 @@ add_executable(remote_test remote_test.cpp
     "${REPO}/devices/motor/dji/src/dji_motor.cpp"
     "${REPO}/devices/motor/dji/src/dji_manager.cpp"
 )
-foreach(test IN ITEMS protocol_test control_test remote_test)
+foreach(test IN ITEMS protocol_test control_test auto_id_adapter_test remote_test)
     target_include_directories(${test} PRIVATE
         ../src
+        "${REPO}/tools/auto_id"
         "${REPO}/libs/crc/include"
         "${REPO}/libs/control/include"
         "${REPO}/libs/math/include"
