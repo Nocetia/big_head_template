@@ -531,6 +531,13 @@ control_output controller::update(const control_input& input)
         yaw_position_.update();
         yaw_speed_reference = yaw_position_.result;
         yaw_effort_ff = 0.0f;
+
+        pitch_reference_ = 0.0f;
+        pitch_position_.ref = pitch_reference_;
+        pitch_position_.fdb = input.pitch;
+        pitch_position_.update();
+        pitch_speed_reference = pitch_position_.result;
+        pitch_effort_ff = 0.0f;
         shooter_ = shooter_mode::closed;
     }
 
