@@ -50,6 +50,8 @@ inline constexpr float pitch_gravity_manual = 1750.0f;
 inline constexpr float pitch_gravity_auto = 2000.0f;
 inline constexpr float pitch_min = -0.6f;
 inline constexpr float pitch_max = 0.4f;
+inline constexpr float auto_id_pitch_tolerance = 0.01f;
+inline constexpr float auto_id_pitch_rate_tolerance = 0.05f;
 inline constexpr float manual_deadband = 0.005f;
 inline constexpr float manual_angle_scale = 0.05f;
 inline constexpr float mouse_yaw_scale = 0.025f;
@@ -89,6 +91,8 @@ static_assert(pitch_id != friction_left_id && pitch_id != friction_right_id &&
                   friction_left_id != friction_right_id,
     "motor feedback IDs must be unique");
 static_assert(pitch_min < pitch_max, "pitch_min must be less than pitch_max");
+static_assert(auto_id_pitch_tolerance > 0.0f && auto_id_pitch_rate_tolerance > 0.0f,
+    "Auto-ID pitch preparation tolerances must be positive");
 static_assert(vt03_wheel_release_threshold >= 0.0f &&
                   vt03_wheel_release_threshold < vt03_wheel_fire_threshold &&
                   vt03_wheel_fire_threshold <= 1.0f,

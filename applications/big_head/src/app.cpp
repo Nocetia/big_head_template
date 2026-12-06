@@ -705,8 +705,13 @@ void control_entry(ULONG)
             !previous_output.friction_enabled;
         const bool run_allowed = previous_output.armed && !local_stop && input.imu_valid &&
                                  input.lower_valid && input.pitch_online;
+        const bool auto_id_preparation_ready =
+            euler_rate_valid && std::isfinite(input.pitch) && std::isfinite(input.gyro_pitch) &&
+            std::abs(input.pitch) <= cfg::auto_id_pitch_tolerance &&
+            std::abs(input.gyro_pitch) <= cfg::auto_id_pitch_rate_tolerance;
         const auto experiment = auto_id::update({now, g_acq_write_count,
-            previous_output.arm_count, input.total_yaw, configuration_allowed, run_allowed});
+            previous_output.arm_count, input.total_yaw, configuration_allowed, run_allowed,
+            auto_id_preparation_ready});
         input.yaw_reference_override = experiment.reference_override;
         input.yaw_reference = experiment.reference_position;
 #endif

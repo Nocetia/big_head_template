@@ -35,10 +35,10 @@ void write_request(std::uint32_t request_id, float duration_s = 0.004f) noexcept
 
 auto_id::runtime_context context(std::uint32_t now_ms, std::uint32_t write_count,
     std::uint32_t start_event_count, bool configuration_allowed = true,
-    bool run_allowed = true, float measured_position = 1.25f)
+    bool run_allowed = true, float measured_position = 1.25f, bool preparation_ready = true)
 {
     return {now_ms, write_count, start_event_count, measured_position,
-        configuration_allowed, run_allowed};
+        configuration_allowed, run_allowed, preparation_ready};
 }
 
 void check_status(auto_id::state state, auto_id::result result, std::uint32_t request_id)
@@ -65,26 +65,37 @@ void test_configure_start_finish_and_hold()
         "configuration must keep an empty interval");
 
     const std::uint32_t configured_sequence = g_auto_id_status.publish_sequence;
-    const auto started = auto_id::update(context(1010U, 110U, 5U, true, true, 0.75f));
+    const auto preparing =
+        auto_id::update(context(1010U, 110U, 5U, true, true, 0.75f, false));
+    check_status(auto_id::state::configured, auto_id::result::ok, 1U);
+    check(preparing.reference_override && !preparing.running &&
+              preparing.reference_position == 0.75f,
+        "preparation must hold yaw while the application moves pitch to zero");
+    check(g_auto_id_status.start_write_count == 100U,
+        "preparation must not open the acquisition interval");
+    check(g_auto_id_status.publish_sequence == configured_sequence,
+        "preparation must not publish an unchanged mailbox status");
+
+    const auto started = auto_id::update(context(1011U, 111U, 5U, true, true, 0.75f));
     check_status(auto_id::state::running, auto_id::result::ok, 1U);
     check(started.reference_override && started.running && started.reference_position == 0.75f,
         "local start must capture and hold the measured position during baseline");
-    check(g_auto_id_status.start_write_count == 110U, "start count must align to first frame");
+    check(g_auto_id_status.start_write_count == 111U, "start count must align to first frame");
     check(g_auto_id_status.publish_sequence == configured_sequence + 2U,
         "start state must publish once");
 
     const std::uint32_t running_sequence = g_auto_id_status.publish_sequence;
-    (void)auto_id::update(context(1011U, 111U, 5U));
     (void)auto_id::update(context(1012U, 112U, 5U));
+    (void)auto_id::update(context(1013U, 113U, 5U));
     check(g_auto_id_status.publish_sequence == running_sequence,
         "steady running must not publish status");
 
-    const auto finished = auto_id::update(context(1014U, 114U, 5U));
+    const auto finished = auto_id::update(context(1015U, 115U, 5U));
     check_status(auto_id::state::finished, auto_id::result::ok, 1U);
     check(finished.reference_override && !finished.running &&
               finished.reference_position == 0.75f,
         "finished state must keep the captured position");
-    check(g_auto_id_status.end_write_count == 114U, "finish count must close the interval");
+    check(g_auto_id_status.end_write_count == 115U, "finish count must close the interval");
     check(g_auto_id_status.publish_sequence == running_sequence + 2U,
         "finish state must publish once");
 }

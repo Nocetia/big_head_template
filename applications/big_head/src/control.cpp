@@ -413,10 +413,13 @@ control_output controller::update(const control_input& input)
 
     pitch_position_.mode = measured_derivative;
     pitch_position_.max_out = config_.pitch_position_pid[3];
-    pitch_position_.ref = pitch_reference_;
-    pitch_position_.fdb = input.pitch;
-    pitch_position_.update();
-    pitch_speed_reference = pitch_position_.result;
+    if (!input.yaw_reference_override)
+    {
+        pitch_position_.ref = pitch_reference_;
+        pitch_position_.fdb = input.pitch;
+        pitch_position_.update();
+        pitch_speed_reference = pitch_position_.result;
+    }
 #else
     if (mode_ == gimbal_mode::automatic)
     {
@@ -441,13 +444,19 @@ control_output controller::update(const control_input& input)
         yaw_position_.ref = yaw_reference_;
         yaw_position_.fdb = input.total_yaw;
         yaw_position_.update((vision.yaw_vel - input.gyro_yaw) * control_period_s);
-        pitch_position_.ref = pitch_reference_;
-        pitch_position_.fdb = input.pitch;
-        pitch_position_.update((pitch_velocity - input.gyro_pitch) * control_period_s);
+        if (!input.yaw_reference_override)
+        {
+            pitch_position_.ref = pitch_reference_;
+            pitch_position_.fdb = input.pitch;
+            pitch_position_.update((pitch_velocity - input.gyro_pitch) * control_period_s);
+        }
         yaw_speed_reference = std::clamp(vision.yaw_vel + yaw_position_.result,
             -config_.yaw_position_pid[3], config_.yaw_position_pid[3]);
-        pitch_speed_reference = std::clamp(pitch_velocity + pitch_position_.result,
-            -config_.pitch_position_pid[3], config_.pitch_position_pid[3]);
+        if (!input.yaw_reference_override)
+        {
+            pitch_speed_reference = std::clamp(pitch_velocity + pitch_position_.result,
+                -config_.pitch_position_pid[3], config_.pitch_position_pid[3]);
+        }
         yaw_effort_ff = feedforward(vision.yaw_vel, -vision.yaw_acc, config_.yaw_feedforward);
         if (!pitch_clipped)
         {
@@ -512,11 +521,17 @@ control_output controller::update(const control_input& input)
         yaw_position_.ref = yaw_reference_;
         yaw_position_.fdb = input.total_yaw;
         yaw_position_.update();
-        pitch_position_.ref = pitch_reference_;
-        pitch_position_.fdb = input.pitch;
-        pitch_position_.update();
+        if (!input.yaw_reference_override)
+        {
+            pitch_position_.ref = pitch_reference_;
+            pitch_position_.fdb = input.pitch;
+            pitch_position_.update();
+        }
         yaw_speed_reference = yaw_position_.result;
-        pitch_speed_reference = pitch_position_.result;
+        if (!input.yaw_reference_override)
+        {
+            pitch_speed_reference = pitch_position_.result;
+        }
     }
 #endif
 
@@ -533,6 +548,8 @@ control_output controller::update(const control_input& input)
         yaw_effort_ff = 0.0f;
 
         pitch_reference_ = 0.0f;
+        pitch_position_.mode = measured_derivative;
+        pitch_position_.max_out = config_.pitch_position_pid[3];
         pitch_position_.ref = pitch_reference_;
         pitch_position_.fdb = input.pitch;
         pitch_position_.update();

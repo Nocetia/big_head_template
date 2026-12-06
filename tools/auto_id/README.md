@@ -51,8 +51,10 @@ auto_id::init(g_acq_write_count);
 每个 1 kHz 控制周期调用一次：
 
 ```cpp
-const auto experiment = auto_id::update({now_ms, g_acq_write_count,
-    arm_count, total_yaw, configuration_allowed, run_allowed});
+const bool preparation_ready = std::abs(pitch) <= pitch_tolerance &&
+                               std::abs(gyro_pitch) <= pitch_rate_tolerance;
+const auto experiment = auto_id::update({now_ms, g_acq_write_count, arm_count, total_yaw,
+    configuration_allowed, run_allowed, preparation_ready});
 
 input.yaw_reference_override = experiment.reference_override;
 input.yaw_reference = experiment.reference_position;
@@ -60,13 +62,17 @@ const auto output = control.update(input);
 acquisition::record({static_cast<float>(output.lower.yaw_cur), input.gyro_yaw});
 ```
 
-`arm_count` 是本地遥控解锁事件的累计计数，避免单周期脉冲被 latest-value 传递漏掉。
+`arm_count` 是本地遥控解锁事件的累计计数，避免单周期脉冲被 latest-value 传递漏掉。解锁后应用先
+覆盖 Yaw 参考以保持启动角，并把 Pitch 闭环参考设为 0；Pitch 角度进入 0.01 rad、角速度进入
+0.05 rad/s 后，Runtime 才锁存 `start_write_count` 并开始 baseline 和实验计时。准备期间 Mailbox
+仍显示 `configured`，不发布尚未开始的数据区间。
 `configuration_allowed` 只在控制器未解锁、输出为 Relax 且执行器命令为零时成立。
 `run_allowed` 复用当前遥控、IMU、下位机和 Pitch 在线条件；任一条件失效会停止实验。
 
 返回值含义：
 
 - 正常/仅配置：`reference_override=false`；
+- 本地解锁后的 Pitch 准备阶段：`reference_override=true`、`running=false`，保持启动 Yaw；
 - Running：`reference_override=true`、`running=true`，参考为启动位置加 Chirp 偏移；
 - Finished：`reference_override=true`、`running=false`，持续保持启动位置；
 - Stopped/Fault：不再覆盖参考，现有控制器按自身失能和故障逻辑处理。
@@ -86,7 +92,7 @@ acquisition::record({static_cast<float>(output.lower.yaw_cur), input.gyro_yaw});
 | 2 | `finished` | 正常完成并保持启动位置 |
 | 3 | `stopped` | 本地停止或运行许可失效 |
 | 4 | `fault` | 参数以外的运行异常 |
-| 5 | `configured` | 配置已 ACK，等待新的本地解锁事件 |
+| 5 | `configured` | 配置已 ACK，等待本地解锁，或正在等待 Pitch 归零 |
 
 主流程为 `idle/finished/stopped/fault -> configured -> running -> finished`。Configure 不启动电机；
 Running 时新 Request 返回 `busy`；Finished 后必须重新 Configure，下一次本地启动会重新捕获位置。

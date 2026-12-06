@@ -28,6 +28,7 @@ std::uint32_t end_write_count = 0U;
 float hold_position = 0.0f;
 float experiment_elapsed_s = 0.0f;
 result reported_result = result::ok;
+bool preparing = false;
 
 void memory_barrier() noexcept
 {
@@ -95,7 +96,7 @@ void consume_request(const runtime_context& context) noexcept
     }
 
     acknowledged_request_id = request_id;
-    if (active_experiment.status().current == state::running)
+    if (active_experiment.status().current == state::running || preparing)
     {
         reported_result = result::busy;
         return;
@@ -140,14 +141,9 @@ void start_if_requested(const runtime_context& context) noexcept
     }
 
     hold_position = context.measured_position;
-    start_write_count = context.write_count;
-    end_write_count = context.write_count;
     experiment_elapsed_s = 0.0f;
-    reported_result = active_experiment.start(0.0f, {true, true, false});
-    if (reported_result == result::ok)
-    {
-        experiment_start_ms = context.now_ms;
-    }
+    reported_result = result::ok;
+    preparing = true;
 }
 } // namespace
 
@@ -162,6 +158,7 @@ void init(std::uint32_t write_count, std::uint32_t start_event_count) noexcept
     hold_position = 0.0f;
     experiment_elapsed_s = 0.0f;
     reported_result = result::ok;
+    preparing = false;
 
     g_auto_id_request.request_id = 0U;
     g_auto_id_status.publish_sequence = 0U;
@@ -173,6 +170,27 @@ runtime_output update(const runtime_context& context) noexcept
 {
     consume_request(context);
     start_if_requested(context);
+
+    if (preparing)
+    {
+        if (!context.run_allowed)
+        {
+            preparing = false;
+            reported_result = result::local_stop;
+        }
+        else if (context.preparation_ready)
+        {
+            start_write_count = context.write_count;
+            end_write_count = context.write_count;
+            experiment_elapsed_s = 0.0f;
+            reported_result = active_experiment.start(0.0f, {true, true, false});
+            if (reported_result == result::ok)
+            {
+                experiment_start_ms = context.now_ms;
+            }
+            preparing = false;
+        }
+    }
 
     excitation_output excitation;
     if (active_experiment.status().current == state::running)
@@ -193,6 +211,10 @@ runtime_output update(const runtime_context& context) noexcept
     }
 
     publish_if_changed();
+    if (preparing)
+    {
+        return {true, false, hold_position};
+    }
     const auto current = active_experiment.status().current;
     if (current == state::running)
     {

@@ -12,6 +12,7 @@ struct runtime_context
     float measured_position = 0.0f;
     bool configuration_allowed = false;
     bool run_allowed = false;
+    bool preparation_ready = false;
 };
 
 struct runtime_output

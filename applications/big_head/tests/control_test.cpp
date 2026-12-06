@@ -359,8 +359,9 @@ void test_auto_id_reference_override()
     input.yaw_reference_override = true;
     input.yaw_reference = 0.25f;
     const auto output = control.update(input);
-    require(output.armed && near(output.yaw_reference, 0.25f),
-        "Auto-ID reference replaces the normal yaw position reference");
+    require(output.armed && near(output.yaw_reference, 0.25f) &&
+                near(output.pitch_reference, 0.0f),
+        "Auto-ID replaces yaw reference and holds pitch at zero");
     require(!output.friction_enabled && output.lower.tri_spd == 0,
         "Auto-ID reference closes the shooter");
 }
