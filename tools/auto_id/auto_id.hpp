@@ -24,6 +24,7 @@ enum class state : std::uint8_t
     finished = 2,
     stopped = 3,
     fault = 4,
+    configured = 5,
 };
 
 enum class result : std::uint8_t
@@ -53,8 +54,6 @@ struct experiment_config
 {
     waveform signal = waveform::chirp;
     chirp_config chirp{};
-    float hold_position_rad = 0.0f;
-    float command_limit = 25000.0f;
 };
 
 struct experiment_status

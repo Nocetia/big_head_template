@@ -1,16 +1,5 @@
 #include "auto_id.hpp"
-#include "mailbox.hpp"
-
 #include <cmath>
-
-extern "C"
-{
-__attribute__((section(".auto_id_mailbox"), aligned(32), used))
-volatile auto_id::mailbox_request g_auto_id_request;
-
-__attribute__((section(".auto_id_mailbox"), aligned(32), used))
-volatile auto_id::mailbox_status g_auto_id_status;
-}
 
 namespace auto_id
 {
@@ -32,14 +21,13 @@ result experiment::configure(const experiment_config& config) noexcept
     {
         return last_result_ = result::unsupported_waveform;
     }
-    if (!valid(config.chirp) || !std::isfinite(config.hold_position_rad) ||
-        !std::isfinite(config.command_limit) || config.command_limit <= 0.0f)
+    if (!valid(config.chirp))
     {
         return last_result_ = result::invalid_config;
     }
 
     config_ = config;
-    state_ = state::idle;
+    state_ = state::configured;
     last_result_ = result::ok;
     elapsed_s_ = 0.0f;
     configured_ = true;
@@ -52,7 +40,7 @@ result experiment::reset() noexcept
     {
         return last_result_ = result::busy;
     }
-    state_ = state::idle;
+    state_ = configured_ ? state::configured : state::idle;
     last_result_ = result::ok;
     elapsed_s_ = 0.0f;
     return result::ok;
@@ -64,13 +52,13 @@ result experiment::start(float now_s, const safety_state& safety) noexcept
     {
         return last_result_ = result::busy;
     }
-    if (state_ != state::idle)
-    {
-        return last_result_ = result::invalid_state;
-    }
     if (!configured_)
     {
         return last_result_ = result::not_configured;
+    }
+    if (state_ != state::configured)
+    {
+        return last_result_ = result::invalid_state;
     }
     if (!std::isfinite(now_s))
     {

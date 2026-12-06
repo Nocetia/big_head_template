@@ -87,6 +87,8 @@ struct control_input
     bool pitch_online = false;
     bool friction_left_online = false;
     bool friction_right_online = false;
+    bool yaw_reference_override = false;
+    float yaw_reference = 0.0f;
 };
 
 struct control_output
@@ -106,6 +108,7 @@ struct control_output
     float pitch_reference = 0.0f;
     float yaw_reference = 0.0f;
     uint16_t bullet_count = 0;
+    uint32_t arm_count = 0U;
 };
 
 // Owned exclusively by the 1 kHz control thread; no I/O, allocation or background work.
@@ -167,6 +170,7 @@ private:
     float friction_left_peak_ = 0.0f;
     float friction_right_peak_ = 0.0f;
     uint32_t auto_fire_start_ms_ = 0;
+    uint32_t arm_count_ = 0U;
     uint16_t bullet_count_ = 0;
 };
 } // namespace big_head

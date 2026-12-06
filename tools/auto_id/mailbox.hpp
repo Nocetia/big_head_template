@@ -6,7 +6,7 @@
 
 namespace auto_id
 {
-inline constexpr std::uint32_t mailbox_abi_version = 1U;
+inline constexpr std::uint32_t mailbox_abi_version = 2U;
 
 // Studio writes request_id last. Zero means that no request is pending.
 struct mailbox_request
@@ -21,8 +21,6 @@ struct mailbox_request
     float amplitude_limit;
     float velocity_limit;
     float acceleration_limit;
-    float hold_position_rad;
-    float command_limit;
     std::uint32_t request_id;
 };
 
@@ -41,7 +39,7 @@ struct mailbox_status
 
 static_assert(std::is_standard_layout_v<mailbox_request>);
 static_assert(std::is_standard_layout_v<mailbox_status>);
-static_assert(sizeof(mailbox_request) == 52U);
+static_assert(sizeof(mailbox_request) == 44U);
 static_assert(sizeof(mailbox_status) == 32U);
 static_assert(offsetof(mailbox_request, abi_version) == 0U);
 static_assert(offsetof(mailbox_request, waveform) == 4U);
@@ -53,9 +51,7 @@ static_assert(offsetof(mailbox_request, end_frequency_hz) == 24U);
 static_assert(offsetof(mailbox_request, amplitude_limit) == 28U);
 static_assert(offsetof(mailbox_request, velocity_limit) == 32U);
 static_assert(offsetof(mailbox_request, acceleration_limit) == 36U);
-static_assert(offsetof(mailbox_request, hold_position_rad) == 40U);
-static_assert(offsetof(mailbox_request, command_limit) == 44U);
-static_assert(offsetof(mailbox_request, request_id) == 48U);
+static_assert(offsetof(mailbox_request, request_id) == 40U);
 static_assert(offsetof(mailbox_status, publish_sequence) == 0U);
 static_assert(offsetof(mailbox_status, abi_version) == 4U);
 static_assert(offsetof(mailbox_status, ack_request_id) == 8U);

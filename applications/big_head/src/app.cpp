@@ -7,7 +7,7 @@
 #include "acquisition.hpp"
 #endif
 #if ENABLE_AUTO_ID
-#include "auto_id_adapter.hpp"
+#include "runtime.hpp"
 #endif
 #include "attitude.hpp"
 #include "bsp_dwt.hpp"
@@ -575,6 +575,7 @@ void control_entry(ULONG)
     sample<lower_status> lower;
     uint32_t lower_sequence = 0;
     uint32_t remote_sequences[2]{};
+    control_output previous_output{};
     for (auto& remote : remotes_rx)
     {
         if (remote.enabled)
@@ -694,16 +695,26 @@ void control_entry(ULONG)
         input.pitch_online =
             motor_bus.ready && !motor_recovering &&
             fresh(motor_received[2], now, cfg::motor_timeout_ms);
+#if ENABLE_AUTO_ID
+        const bool local_stop = !input.remote_valid || input.remote.pause ||
+                                input.remote.left_sw == remotes::sw_state::low ||
+                                (input.remote.key.CTRL && input.remote.key.Z);
+        const bool configuration_allowed =
+            !previous_output.armed && previous_output.mode == gimbal_mode::relax &&
+            previous_output.pitch_current == 0 && previous_output.lower.yaw_cur == 0 &&
+            !previous_output.friction_enabled;
+        const bool run_allowed = previous_output.armed && !local_stop && input.imu_valid &&
+                                 input.lower_valid && input.pitch_online;
+        const auto experiment = auto_id::update({now, g_acq_write_count,
+            previous_output.arm_count, input.total_yaw, configuration_allowed, run_allowed});
+        input.yaw_reference_override = experiment.reference_override;
+        input.yaw_reference = experiment.reference_position;
+#endif
         const auto output = control.update(input);
+        previous_output = output;
         yaw_debug.reference = output.yaw_reference;
         yaw_debug.feedback = input.total_yaw;
         yaw_debug.current = output.lower.yaw_cur;
-#if ENABLE_AUTO_ID
-        const bool auto_id_actuators_disabled =
-            !output.armed && output.mode == gimbal_mode::relax && output.pitch_current == 0 &&
-            output.lower.yaw_cur == 0 && !output.friction_enabled;
-        auto_id_adapter::update(started_ms, auto_id_actuators_disabled, g_acq_write_count);
-#endif
 #if ENABLE_ACQUISITION && !ENABLE_ACQUISITION_TEST
         acquisition::record({static_cast<float>(output.lower.yaw_cur), input.gyro_yaw});
 #endif
@@ -944,7 +955,7 @@ extern "C" void app_start()
     acquisition::init();
 #endif
 #if ENABLE_AUTO_ID
-    auto_id_adapter::init(g_acq_write_count);
+    auto_id::init(g_acq_write_count);
 #endif
     motors.set_period(cfg::control_period_ms * 0.001f);
     if (!motors.set_tx_period(motor_handle, 0x200, cfg::control_period_ms * 1000) ||

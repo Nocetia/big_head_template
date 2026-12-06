@@ -93,6 +93,7 @@ control::smc_config yaw_smc_config()
     return result;
 }
 
+#ifdef SMC_TEST_ON_YAW
 bool same_yaw_smc_config(const control::smc_config& left, const control::smc_config& right)
 {
     return left.inertia == right.inertia && left.reaching_gain == right.reaching_gain &&
@@ -104,6 +105,7 @@ bool same_yaw_smc_config(const control::smc_config& left, const control::smc_con
            left.position_deadband == right.position_deadband &&
            left.velocity_deadband == right.velocity_deadband;
 }
+#endif
 
 void publish_yaw_smc_debug(const control::smc& instance)
 {
@@ -185,6 +187,7 @@ control_output controller::update(const control_input& input)
 {
     control_output output{};
     output.bullet_count = bullet_count_;
+    output.arm_count = arm_count_;
     if (!input.remote_valid || input.source == remote_source::none || input.source != source_)
     {
         // A takeover must not inherit the other operator's toggles or button edges.
@@ -208,6 +211,7 @@ control_output controller::update(const control_input& input)
         if (switch_armed || keyboard_armed)
         {
             armed_ = true;
+            ++arm_count_;
         }
     }
     if (remote.key.CTRL && remote.key.Z)
@@ -292,6 +296,7 @@ control_output controller::update(const control_input& input)
     {
         previous_remote_ = remote;
     }
+    output.arm_count = arm_count_;
 
     const bool ready = armed_ && input.imu_valid && finite_attitude(input) && input.pitch_online;
     if (!ready)
@@ -514,6 +519,20 @@ control_output controller::update(const control_input& input)
         pitch_speed_reference = pitch_position_.result;
     }
 #endif
+
+    if (input.yaw_reference_override)
+    {
+        yaw_reference_ = input.yaw_reference;
+        yaw_held_ = true;
+        yaw_position_.mode = measured_derivative;
+        yaw_position_.max_out = config_.yaw_position_pid[3];
+        yaw_position_.ref = yaw_reference_;
+        yaw_position_.fdb = input.total_yaw;
+        yaw_position_.update();
+        yaw_speed_reference = yaw_position_.result;
+        yaw_effort_ff = 0.0f;
+        shooter_ = shooter_mode::closed;
+    }
 
     if (mode_changed)
     {

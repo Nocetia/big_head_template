@@ -346,6 +346,24 @@ void test_manual_takeover()
                 near(output.pitch_reference, input.pitch),
         "manual takeover does not replay displacement from before AUTO");
 }
+
+void test_auto_id_reference_override()
+{
+    controller control{settings()};
+    auto input = ready_input();
+    arm(control, input);
+    const auto armed = control.update(input);
+    require(armed.arm_count == 1U, "arming event count is cumulative");
+
+    warm(control, input);
+    input.yaw_reference_override = true;
+    input.yaw_reference = 0.25f;
+    const auto output = control.update(input);
+    require(output.armed && near(output.yaw_reference, 0.25f),
+        "Auto-ID reference replaces the normal yaw position reference");
+    require(!output.friction_enabled && output.lower.tri_spd == 0,
+        "Auto-ID reference closes the shooter");
+}
 } // namespace
 
 int main()
@@ -357,5 +375,6 @@ int main()
     test_automatic_shot();
     test_vt03_wheel_single_shot();
     test_manual_takeover();
+    test_auto_id_reference_override();
     std::puts("Control state, safety, limits and shot tests passed");
 }

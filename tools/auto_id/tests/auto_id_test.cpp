@@ -135,7 +135,7 @@ void test_experiment_flow()
     auto_id::experiment_config config;
     check(experiment.configure(config) == auto_id::result::ok,
         "valid configuration must be accepted");
-    check(experiment.status().current == auto_id::state::idle,
+    check(experiment.status().current == auto_id::state::configured,
         "configuration must not start the experiment");
     check(experiment.start(1.0f, {false, true, false}) == auto_id::result::not_ready,
         "start must enforce local readiness");
@@ -183,10 +183,6 @@ void test_validation_and_capabilities()
     config.chirp.fade_ratio = 0.6f;
     check(experiment.configure(config) == auto_id::result::invalid_config,
         "invalid fade ratio must be rejected");
-    config = {};
-    config.command_limit = 0.0f;
-    check(experiment.configure(config) == auto_id::result::invalid_config,
-        "non-positive command limit must be rejected");
     config = {};
     config.signal = auto_id::waveform::step;
     check(experiment.configure(config) == auto_id::result::unsupported_waveform,
